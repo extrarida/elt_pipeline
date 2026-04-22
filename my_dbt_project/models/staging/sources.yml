@@ -1,0 +1,10 @@
+version: 2
+
+sources:
+  - name: raw_data
+    database: "{{ 'workspace' if target.name == 'dev' else target.database }}"
+    schema: "{{ 'default' if target.name == 'dev' else 'dbo' }}"
+    description: "Raw source tables loaded by the ingest notebook"
+    tables:
+      - name: customers_raw
+      - name: orders_raw

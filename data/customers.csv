@@ -1,0 +1,4 @@
+customer_id,name,region,customer_type
+101,Alice,North,Premium
+102,Bob,South,Standard
+103,Charlie,East,Premium

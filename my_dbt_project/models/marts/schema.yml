@@ -1,0 +1,11 @@
+version: 2
+models:
+  - name: mart_revenue_by_region
+    description: "Total and average revenue aggregated by region"
+  - name: mart_revenue_by_customer
+    description: "Per-customer revenue, order count and behaviour metrics"
+  - name: mart_revenue_by_customer_type
+    description: "Revenue comparison between Premium and Standard customers"
+  - name: mart_monthly_revenue
+    description: "Month over month revenue trend with cumulative total"
+

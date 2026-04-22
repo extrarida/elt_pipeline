@@ -1,0 +1,6 @@
+version: 2
+models:
+  - name: stg_customers
+    description: "Cleansed and deduplicated customers from raw source"
+  - name: stg_orders
+    description: "Cleansed and deduplicated orders from raw source"

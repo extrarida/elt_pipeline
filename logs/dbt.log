@@ -1,0 +1,34 @@
+[0m18:26:05.288546 [debug] [MainThread]: Sending event: {'category': 'dbt', 'action': 'invocation', 'label': 'start', 'context': [<snowplow_tracker.self_describing_json.SelfDescribingJson object at 0x10438bed0>, <snowplow_tracker.self_describing_json.SelfDescribingJson object at 0x102d60450>, <snowplow_tracker.self_describing_json.SelfDescribingJson object at 0x118407f50>]}
+
+
+============================== 18:26:05.291775 | f9a4d5d7-4ba7-4c8b-ad97-9aa80a4f9a8e ==============================
+[0m18:26:05.291775 [info ] [MainThread]: Running with dbt=1.11.6
+[0m18:26:05.292131 [debug] [MainThread]: running dbt with arguments {'use_experimental_parser': 'False', 'introspect': 'True', 'empty': 'None', 'version_check': 'True', 'warn_error': 'None', 'no_print': 'None', 'profiles_dir': '/Users/rida/.dbt', 'send_anonymous_usage_stats': 'True', 'log_path': 'logs', 'write_json': 'True', 'cache_selected_only': 'False', 'log_cache_events': 'False', 'log_format': 'default', 'warn_error_options': 'WarnErrorOptionsV2(error=[], warn=[], silence=[])', 'fail_fast': 'False', 'target_path': 'None', 'static_parser': 'True', 'debug': 'False', 'printer_width': '80', 'quiet': 'False', 'partial_parse': 'True', 'invocation_command': 'dbt init my_dbt_project', 'indirect_selection': 'eager', 'use_colors': 'True'}
+[0m18:26:05.301601 [info ] [MainThread]: Creating dbt configuration folder at /Users/rida/.dbt
+[0m18:26:05.305027 [debug] [MainThread]: Starter project path: /Users/rida/elt_pipeline/venv/lib/python3.11/site-packages/dbt/include/starter_project
+[0m18:26:05.310148 [info ] [MainThread]: 
+Your new dbt project "my_dbt_project" was created!
+
+For more information on how to configure the profiles.yml file,
+please consult the dbt documentation here:
+
+  https://docs.getdbt.com/docs/configure-your-profile
+
+One more thing:
+
+Need help? Don't hesitate to reach out to us via GitHub issues or on Slack:
+
+  https://community.getdbt.com/
+
+Happy modeling!
+
+[0m18:26:05.310664 [info ] [MainThread]: Setting up your profile.
+[0m18:26:12.781467 [debug] [MainThread]: Spark adapter: Setting pyhive.hive logging to ERROR
+[0m18:26:12.781934 [debug] [MainThread]: Spark adapter: Setting thrift.transport logging to ERROR
+[0m18:26:12.782095 [debug] [MainThread]: Spark adapter: Setting thrift.protocol logging to ERROR
+[0m18:27:16.115953 [info ] [MainThread]: Profile my_dbt_project written to /Users/rida/.dbt/profiles.yml using target's profile_template.yml and your supplied values. Run 'dbt debug' to validate the connection.
+[0m18:27:17.273252 [debug] [MainThread]: Resource report: {"command_name": "init", "command_success": true, "command_wall_clock_time": 72.05821, "process_in_blocks": "0", "process_kernel_time": 0.460746, "process_mem_max_rss": "168558592", "process_out_blocks": "0", "process_user_time": 1.827219}
+[0m18:27:17.275903 [debug] [MainThread]: Command `dbt init` succeeded at 18:27:17.275726 after 72.06 seconds
+[0m18:27:17.276828 [debug] [MainThread]: Sending event: {'category': 'dbt', 'action': 'invocation', 'label': 'end', 'context': [<snowplow_tracker.self_describing_json.SelfDescribingJson object at 0x118372250>, <snowplow_tracker.self_describing_json.SelfDescribingJson object at 0x1024b57d0>, <snowplow_tracker.self_describing_json.SelfDescribingJson object at 0x1024b4f10>]}
+[0m18:27:17.277415 [debug] [MainThread]: Flushing usage events
+[0m18:27:18.579718 [debug] [MainThread]: An error was encountered while trying to flush usage events

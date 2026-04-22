@@ -1,0 +1,4 @@
+version: 2
+models:
+  - name: int_orders_enriched
+    description: "Orders joined with customer details, discount applied. Base for all marts."
