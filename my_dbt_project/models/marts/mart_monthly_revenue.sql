@@ -3,6 +3,7 @@
 
 WITH base AS (
     SELECT * FROM {{ ref('int_orders_enriched') }}
+    WHERE customer_id IS NOT NULL
 ),
 monthly AS (
     SELECT

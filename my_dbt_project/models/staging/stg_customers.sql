@@ -4,6 +4,7 @@
 
 WITH source AS (
     SELECT * FROM {{ source('raw_data', 'customers_raw') }}
+    WHERE is_deleted = 0        -- exclude soft-deleted customers
 ),
 
 -- FIX for deduplication

@@ -27,7 +27,7 @@ joined AS (
         c.region,
         c.customer_type
     FROM orders o
-    LEFT JOIN customers c
+    INNER JOIN customers c
         ON o.customer_id = c.customer_id
 )
 
