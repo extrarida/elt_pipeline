@@ -1,5 +1,5 @@
 # Which compute to use: "databricks" or "fabric"
-compute: fabric
+compute: databricks
 
 # Which load type: "full" or "incremental"
 load_type: full

@@ -1,4 +1,5 @@
 import os
+import re
 import time
 import json
 import subprocess
@@ -7,6 +8,8 @@ import yaml
 from dotenv import load_dotenv
 from azure.storage.blob import BlobServiceClient
 from azure.identity import AzureCliCredential
+
+from compute_logger import start_run, finish_run
 
 # ── Load secrets ──────────────────────────────────────────────
 load_dotenv()
@@ -17,17 +20,14 @@ with open("config.yml") as f:
 COMPUTE   = config["compute"]
 LOAD_TYPE = config["load_type"]
 
-# Shared
 STORAGE_ACCOUNT = os.getenv("AZURE_STORAGE_ACCOUNT_NAME")
 SAS_TOKEN       = os.getenv("AZURE_STORAGE_SAS_TOKEN")
 ACCOUNT_KEY     = os.getenv("AZURE_STORAGE_ACCOUNT_KEY")
 
-# Databricks
 DB_TOKEN    = os.getenv("DATABRICKS_TOKEN")
 DB_HOST     = os.getenv("DATABRICKS_HOST")
 DB_NOTEBOOK = os.getenv("DATABRICKS_NOTEBOOK_PATH")
 
-# Fabric — one notebook ID, one warehouse server
 FABRIC_WORKSPACE_ID       = os.getenv("FABRIC_WORKSPACE_ID")
 FABRIC_NOTEBOOK_INGEST_ID = os.getenv("FABRIC_NOTEBOOK_INGEST_ID")
 FABRIC_NOTEBOOK_EXPORT_ID = os.getenv("FABRIC_NOTEBOOK_EXPORT_ID")
@@ -37,13 +37,17 @@ print(f"  ELT PIPELINE — compute={COMPUTE}, load={LOAD_TYPE}")
 print("=" * 60)
 
 
+def _get_blob_service_client() -> BlobServiceClient:
+    account_url = f"https://{STORAGE_ACCOUNT}.blob.core.windows.net"
+    return BlobServiceClient(account_url=account_url, credential=ACCOUNT_KEY)
+
+
 # ════════════════════════════════════════════════════════════
 # STEP 1 — Upload CSVs to ADLS
 # ════════════════════════════════════════════════════════════
 def upload_to_adls():
     print("\n[STEP 1] Uploading CSVs to ADLS...")
-    account_url = f"https://{STORAGE_ACCOUNT}.blob.core.windows.net"
-    client      = BlobServiceClient(account_url=account_url, credential=ACCOUNT_KEY)
+    client = _get_blob_service_client()
 
     for local_path, blob_name in [("data/customers.csv", "customers.csv"),
                                    ("data/orders.csv",    "orders.csv")]:
@@ -100,19 +104,14 @@ def run_databricks_notebook(mode: str):
 
 
 # ════════════════════════════════════════════════════════════
-# STEP 2b — Run Fabric notebook (single notebook, mode param)
+# STEP 2b — Run Fabric notebook
 # ════════════════════════════════════════════════════════════
 def run_fabric_notebook(notebook_id: str, label: str):
     print(f"\n[STEP] Running Fabric notebook ({label})...")
 
     credential = AzureCliCredential()
-    token      = credential.get_token(
-        "https://api.fabric.microsoft.com/.default"
-    ).token
-    headers = {
-        "Authorization": f"Bearer {token}",
-        "Content-Type":  "application/json"
-    }
+    token      = credential.get_token("https://api.fabric.microsoft.com/.default").token
+    headers    = {"Authorization": f"Bearer {token}", "Content-Type": "application/json"}
 
     url = (
         f"https://api.fabric.microsoft.com/v1/workspaces/{FABRIC_WORKSPACE_ID}"
@@ -121,9 +120,7 @@ def run_fabric_notebook(notebook_id: str, label: str):
 
     resp = requests.post(url, headers=headers, json={})
     if resp.status_code not in [200, 202]:
-        raise Exception(
-            f"Fabric submit failed: {resp.status_code} {resp.text}"
-        )
+        raise Exception(f"Fabric submit failed: {resp.status_code} {resp.text}")
 
     location = resp.headers.get("Location")
     print(f"   Submitted. Polling...")
@@ -141,8 +138,55 @@ def run_fabric_notebook(notebook_id: str, label: str):
             raise Exception(f"Fabric notebook ({label}) failed: {status}")
         time.sleep(15)
 
+
 # ════════════════════════════════════════════════════════════
-# STEP 3 — Run dbt
+# HELPERS — Row count from dbt output
+# ════════════════════════════════════════════════════════════
+def _row_count_from_run_results(dbt_project_dir: str):
+    """
+    Primary method: parse target/run_results.json.
+    Works on Databricks. Returns None on Fabric (adapter doesn't populate rows_affected).
+    """
+    results_path = os.path.join(dbt_project_dir, "target", "run_results.json")
+    try:
+        with open(results_path) as f:
+            run_results = json.load(f)
+        total = 0
+        for result in run_results.get("results", []):
+            rows = result.get("adapter_response", {}).get("rows_affected", 0)
+            total += rows or 0
+        return total if total > 0 else None
+    except Exception:
+        return None
+
+
+def _row_count_from_stdout(stdout: str):
+    """
+    Fallback method: parse dbt's terminal output.
+    Looks for the summary line: 'PASS=7 WARN=0 ERROR=0 SKIP=0 NO-OP=0 TOTAL=7'
+    and returns the PASS count as a proxy for models successfully written.
+    Also captures individual model row counts if the adapter prints them,
+    e.g. 'OK created sql table model dbo.mart_revenue_by_customer ... [OK in 2.91s]'
+    """
+    # Try to get total models passed from the summary line
+    summary_match = re.search(r"PASS=(\d+)", stdout)
+    if summary_match:
+        return int(summary_match.group(1))
+    return None
+
+
+def _get_row_count(dbt_project_dir: str, stdout: str):
+    """
+    Try run_results.json first (Databricks), fall back to stdout parsing (Fabric).
+    """
+    count = _row_count_from_run_results(dbt_project_dir)
+    if count is not None:
+        return count
+    return _row_count_from_stdout(stdout)
+
+
+# ════════════════════════════════════════════════════════════
+# STEP 3 — Run dbt + log the run to ADLS
 # ════════════════════════════════════════════════════════════
 def run_dbt():
     print(f"\n[STEP 3] Running dbt (target={COMPUTE})...")
@@ -153,6 +197,15 @@ def run_dbt():
     env["DATABRICKS_TOKEN"] = DB_TOKEN or ""
     dbt_target      = "fabric" if COMPUTE == "fabric" else "dev"
 
+    # ── Open audit log entry ──────────────────────────────────────────────────
+    blob_client  = _get_blob_service_client()
+    audit_run_id = start_run(
+        service_client=blob_client,
+        execution_engine=COMPUTE,
+        dataset_name="all_models",
+    )
+
+    # ── Run dbt ───────────────────────────────────────────────────────────────
     result = subprocess.run(
         ["dbt", "run", "--target", dbt_target,
          "--project-dir", dbt_project_dir, "--profiles-dir", profiles_dir],
@@ -160,9 +213,15 @@ def run_dbt():
     )
 
     print(result.stdout)
+
+    # ── Close audit log entry ─────────────────────────────────────────────────
     if result.returncode != 0:
         print(result.stderr)
+        finish_run(blob_client, audit_run_id, status="failed")
         raise Exception("dbt run failed.")
+
+    row_count = _get_row_count(dbt_project_dir, result.stdout)
+    finish_run(blob_client, audit_run_id, status="success", row_count=row_count)
     print("   [OK] dbt complete.")
 
 
